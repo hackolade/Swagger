@@ -94,6 +94,8 @@
     "description": "Hackolade plugin for Swagger API",
     "disabled": false,
     "dependencies": {
+        "@apidevtools/json-schema-ref-parser": "9.1.2",
+        "@hackolade/fetch": "1.3.2",
         "comment-json": "4.1.0",
         "js-yaml": "4.3.2",
         "lodash": "4.18.1",
