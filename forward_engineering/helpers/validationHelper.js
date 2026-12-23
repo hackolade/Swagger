@@ -1,3 +1,5 @@
+const { ResolverError } = require('@apidevtools/json-schema-ref-parser');
+const { hckFetch } = require('@hackolade/fetch');
 const SwaggerParser = require('swagger-parser');
 
 const getError = errorItem => {
@@ -48,9 +50,32 @@ const getInnerErrors = (inner, depth = 0) => {
 
 const uniqStrings = items => Object.keys(items.reduce((result, item) => ({ ...result, [item]: '' }), {}));
 
+const DOWNLOAD_TIMEOUT = 60000;
+
+const downloadSchema = async ({ url }) => {
+	try {
+		const response = await hckFetch(url, {
+			// The schema may have changed since the last validation
+			cache: 'no-store',
+			signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT),
+		});
+
+		if (!response.ok) {
+			throw new Error(`HTTP ERROR ${response.status}`);
+		}
+
+		return Buffer.from(await response.arrayBuffer());
+	} catch (error) {
+		// The validation result only shows the reason of a ResolverError
+		throw new ResolverError(new Error(`Error downloading ${url}: ${error.message}`), url);
+	}
+};
+
 const validate = (script, options = {}) =>
 	new Promise(resolve => {
-		SwaggerParser.validate(script, options, (err, api) => {
+		const resolveOptions = { http: { read: downloadSchema }, ...options.resolve };
+
+		SwaggerParser.validate(script, { resolve: resolveOptions }, (err, api) => {
 			if (!err) {
 				return resolve([
 					{
